@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>سباق القوارب – Boat Racing</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;font-family:system-ui,'Segoe UI',Tahoma,Arial,sans-serif;background:#062a33;color:#fff;overflow:hidden}
+#wrap{position:fixed;inset:0}
+canvas{display:block;width:100%;height:100%;touch-action:none}
+.hud{position:absolute;top:0;right:0;left:0;display:flex;justify-content:space-between;align-items:flex-start;padding:10px 12px;pointer-events:none;z-index:5}
+.pill{background:rgba(3,25,32,.78);border:1px solid rgba(255,255,255,.25);border-radius:14px;padding:7px 12px;font-weight:800;backdrop-filter:blur(4px)}
+#pos{font-size:26px;background:#111;transform:skewX(-8deg);border:2px solid #ffd23f}
+#banner{position:absolute;top:22%;right:0;left:0;text-align:center;font-size:clamp(26px,6vw,52px);font-weight:900;text-shadow:0 3px 0 #063,0 6px 18px #000;opacity:0;transition:opacity .25s;pointer-events:none;z-index:6}
+#nitroBar{position:absolute;bottom:16px;right:16px;left:16px;height:14px;background:rgba(0,0,0,.45);border:2px solid #fff;border-radius:99px;overflow:hidden;z-index:5}
+#nitroFill{height:100%;width:30%;background:linear-gradient(90deg,#ff7b00,#ffd23f,#7CFC00);transition:width .1s}
+.panel{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(2,20,28,.55);z-index:10;padding:14px}
+.card{background:linear-gradient(160deg,#073b4a,#04222c);border:2px solid #19c2d8;border-radius:22px;padding:20px;max-width:620px;width:100%;max-height:94vh;overflow:auto;box-shadow:0 20px 60px #000a}
+h1{margin:0 0 4px;font-size:clamp(30px,7vw,48px)}h2{margin:16px 0 8px}
+.sub{color:#bfefff;margin:0 0 12px}
+button{font:inherit;font-weight:800;border:0;border-radius:14px;padding:12px 16px;background:#ffd23f;color:#123;cursor:pointer}
+button:active{transform:scale(.97)}button:disabled{opacity:.45;cursor:not-allowed}
+.btn2{background:#123f4d;color:#fff;border:1px solid #2aa7bd}
+.rivers{display:grid;grid-template-columns:repeat(auto-fit,minmax(100px,1fr));gap:8px}
+.river{background:#0a4a5c;color:#fff;border:2px solid transparent;text-align:center}
+.river.sel{border-color:#ffd23f;background:#0d6379}.river small{display:block;font-weight:600;color:#cde}
+.shop{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
+.item{background:#ffffff14;border-radius:14px;padding:10px}.item b{display:block}
+.colors{display:flex;gap:8px;flex-wrap:wrap}.sw{width:44px;height:44px;border-radius:50%;border:3px solid #fff3;padding:0}.sw.sel{border-color:#ffd23f}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:space-between;margin-top:14px}
+#touch{position:absolute;bottom:42px;right:0;left:0;display:flex;justify-content:space-between;padding:0 14px;z-index:5;pointer-events:none}
+#touch button{pointer-events:auto;width:64px;height:64px;border-radius:50%;font-size:24px;background:rgba(3,25,32,.7);color:#fff;border:2px solid #fff8}
+#nitroBtn{background:rgba(255,123,0,.85)!important}
+.hidden{display:none!important}
+table{width:100%;border-collapse:collapse}td{padding:6px;border-bottom:1px solid #fff2}
+</style>
+</head>
+<body>
+<div id="wrap">
+<canvas id="cv"></canvas>
+<div class="hud hidden" id="hud">
+  <div class="pill" id="pos">٤/٤</div>
+  <div class="pill" id="info">٠ م</div>
+  <div class="pill" id="coinsHud">🪙 ٠</div>
+</div>
+<div id="banner"></div>
+<div id="nitroBar" class="hidden"><div id="nitroFill"></div></div>
+<div id="touch" class="hidden">
+  <button id="tRight" aria-label="يمين">▶</button>
+  <button id="nitroBtn" aria-label="نيترو">🔥</button>
+  <button id="tLeft" aria-label="شمال">◀</button>
+</div>
+
+<div class="panel" id="menu">
+ <div class="card">
+  <h1>🚤 سباق القوارب</h1>
+  <p class="sub">قاربك الأحمر رقم ٧ ضد ٣ منافسين ذكاء اصطناعي (AI) على أنهار فيروزية. اخلص السباق عشان تفتح النهر اللي بعده!</p>
+  <div class="row" style="margin:0"><span class="pill" id="menuCoins">🪙 ٠</span>
+  <span><button class="btn2" id="muteBtn">🔊 الصوت</button></span></div>
+  <h2>اختار النهر</h2><div class="rivers" id="rivers"></div>
+  <h2>🔧 الجراج</h2><div class="shop" id="shop"></div>
+  <h2>🎨 لون القارب</h2><div class="colors" id="colors"></div>
+  <div class="row"><span>التحكم: اسحب أو الأسهم ◀ ▶ • نيترو: مسافة/Shift أو 🔥</span>
+  <button id="startBtn" style="font-size:22px">🏁 ابدأ السباق</button></div>
+ </div>
+</div>
+
+<div class="panel hidden" id="finish">
+ <div class="card">
+  <h1 id="finTitle">🏁 خلصت!</h1><p class="sub" id="finSub"></p>
+  <table id="results"></table>
+  <div class="row"><button class="btn2" id="menuBtn">القائمة</button>
+  <button id="againBtn">🔁 العب تاني</button></div>
+ </div>
+</div>
+</div>
+
+<script>
+'use strict';
+const $=id=>document.getElementById(id), cv=$('cv'), ctx=cv.getContext('2d');
+let W=0,H=0,DPR=1;
+function resize(){DPR=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;cv.width=W*DPR;cv.height=H*DPR;ctx.setTransform(DPR,0,0,DPR,0,0)}
+addEventListener('resize',resize);resize();
+
+const RIVERS=[
+ {name:'نهر البداية',len:900,water:'#17b6c9',deep:'#0d8aa0',bank:'#e8d8a8',diff:1},
+ {name:'نهر النخيل',len:1150,water:'#12a8b8',deep:'#0a7d8f',bank:'#dfcf96',diff:1.12},
+ {name:'نهر الصخور',len:1400,water:'#1aa39a',deep:'#0d7a76',bank:'#cbb98a',diff:1.25},
+ {name:'نهر الغروب',len:1650,water:'#2a9db8',deep:'#176b8a',bank:'#e0b98a',diff:1.38},
+ {name:'نهر الأسطورة',len:2000,water:'#0f8fb5',deep:'#0a5f83',bank:'#d8c9a0',diff:1.55}];
+const COLORS=[{n:'أحمر',c:'#e63946',cost:0},{n:'أزرق',c:'#2470e0',cost:80},{n:'أخضر',c:'#1faa59',cost:80},
+ {n:'أصفر',c:'#f4b400',cost:120},{n:'بنفسجي',c:'#8e44ad',cost:160},{n:'أسود ذهبي',c:'#22252b',cost:250}];
+const UPS=[
+ {k:'engine',n:'⚙️ المحرك',d:'سرعة أعلى',base:100},
+ {k:'hull',n:'🛡️ الهيكل',d:'خبطات أخف',base:80},
+ {k:'nitro',n:'🔥 النيترو',d:'نيترو أقوى وأطول',base:90}];
+const AI_NAMES=['AI – كابتن سريع','AI – موجة','AI – صقر النهر'];
+const AI_COLORS=['#2470e0','#1faa59','#f4b400'];
+const ar=n=>Math.round(n).toLocaleString('ar-EG');
+
+let save={coins:0,unlocked:1,color:0,ownedColors:[0],up:{engine:0,hull:0,nitro:0},muted:false,best:{}};
+try{const s=JSON.parse(localStorage.getItem('boatRacingSave'));if(s&&s.up)save=Object.assign(save,s)}catch(e){}
+function persist(){try{localStorage.setItem('boatRacingSave',JSON.stringify(save))}catch(e){}}
+
+let riverIdx=0,state='menu',race=null,keys={},dragX=null,lastT=0,bannerT=null;
+function banner(t,ms){const b=$('banner');b.textContent=t;b.style.opacity=1;clearTimeout(bannerT);
+ bannerT=setTimeout(()=>b.style.opacity=0,ms||1600)}
+
+/* ---------- procedural sound ---------- */
+let AC=null,engOsc=null,engGain=null;
+function audio(){if(AC||save.muted)return;try{AC=new(window.AudioContext||window.webkitAudioContext)()}catch(e){}}
+function beep(f,d,type,g){if(!AC||save.muted)return;const o=AC.createOscillator(),v=AC.createGain();
+ o.type=type||'sine';o.frequency.value=f;v.gain.setValueAtTime(g||.12,AC.currentTime);
+ v.gain.exponentialRampToValueAtTime(.001,AC.currentTime+(d||.15));o.connect(v).connect(AC.destination);
+ o.start();o.stop(AC.currentTime+(d||.15))}
+function engine(on){if(!AC)return;
+ if(on&&!engOsc){engOsc=AC.createOscillator();engGain=AC.createGain();engOsc.type='sawtooth';
+  engOsc.frequency.value=70;engGain.gain.value=save.muted?0:.035;
+  engOsc.connect(engGain).connect(AC.destination);engOsc.start()}
+ if(!on&&engOsc){try{engOsc.stop()}catch(e){}engOsc=null}}
+
+/* ---------- menu ---------- */
+function renderMenu(){
+ $('menuCoins').textContent='🪙 '+ar(save.coins);
+ $('muteBtn').textContent=save.muted?'🔇 كتم':'🔊 الصوت';
+ $('rivers').innerHTML=RIVERS.map((r,i)=>{
+  const locked=i>=save.unlocked;
+  return `<button class="river ${i===riverIdx?'sel':''}" data-r="${i}" ${locked?'disabled':''}>
+   ${locked?'🔒':'🌊'} ${r.name}<small>${ar(r.len)} متر${save.best[i]?' • أفضل مركز '+ar(save.best[i]):''}</small></button>`}).join('');
+ document.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>{riverIdx=+b.dataset.r;renderMenu()});
+ $('shop').innerHTML=UPS.map(u=>{const lv=save.up[u.k],cost=lv>=5?null:u.base*(lv+1);
+  return `<div class="item"><b>${u.n} ${'★'.repeat(lv)}${'☆'.repeat(5-lv)}</b>${u.d}
+   <div class="row"><span>${cost?'🪙 '+ar(cost):'الأقصى'}</span>
+   <button data-up="${u.k}" ${!cost||save.coins<cost?'disabled':''}>طوّر</button></div></div>`}).join('');
+ document.querySelectorAll('[data-up]').forEach(b=>b.onclick=()=>{const u=UPS.find(x=>x.k===b.dataset.up);
+  const cost=u.base*(save.up[u.k]+1);if(save.coins>=cost&&save.up[u.k]<5){
+   save.coins-=cost;save.up[u.k]++;persist();audio();beep(880,.2,'triangle');renderMenu()}});
+ $('colors').innerHTML=COLORS.map((c,i)=>`<button class="sw ${save.color===i?'sel':''}" data-c="${i}"
+   style="background:${c.c}" title="${c.n}${save.ownedColors.includes(i)?'':' – 🪙'+c.cost}"
+   aria-label="${c.n}"></button>`).join('');
+ document.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{const i=+b.dataset.c,c=COLORS[i];
+  if(save.ownedColors.includes(i)){save.color=i}
+  else if(save.coins>=c.cost){save.coins-=c.cost;save.ownedColors.push(i);save.color=i;beep(990,.2,'triangle')}
+  else{banner('محتاج 🪙 '+ar(c.cost),1200);return}
+  persist();renderMenu()});
+}
+
+/* ---------- race ---------- */
+function startRace(){
+ audio();if(AC&&AC.state==='suspended')AC.resume();
+ const r=RIVERS[riverIdx];
+ race={t:0,dist:0,speed:0,x:0,vx:0,nitro:35,coins:0,shake:0,jump:0,finished:false,
+  rivals:AI_NAMES.map((n,i)=>({name:n,color:AI_COLORS[i],dist:-8-i*7,x:(i-1)*.55,
+   base:(15.5+i*.7)*r.diff,phase:Math.random()*9,fin:0})),
+  obs:[],nextObs:60,place:4,count:3.2,near:0};
+ state='count';
+ $('menu').classList.add('hidden');$('finish').classList.add('hidden');
+ ['hud','nitroBar','touch'].forEach(id=>$(id).classList.remove('hidden'));
+ banner('استعد…',900);beep(440,.2,'square',.08);
+}
+function spawnObs(){
+ const r=RIVERS[riverIdx],types=['rock','rock','wreck','whirl','ramp','coins','coins'];
+ const type=types[Math.floor(Math.random()*types.length)];
+ const d=race.dist+170+Math.random()*60;
+ if(type==='coins'){for(let i=0;i<5;i++)race.obs.push({type:'coin',d:d+i*7,x:(Math.random()*1.4-.7),got:false});return}
+ race.obs.push({type,d,x:(Math.random()*1.5-.75),hit:false,seed:Math.random()*9});
+}
+function finishRace(){
+ race.finished=true;state='finish';engine(false);
+ const place=1+race.rivals.filter(a=>a.fin&&a.fin<race.t).length;
+ const reward=[160,110,80,55][place-1]+race.coins;
+ save.coins+=reward;
+ if(!save.best[riverIdx]||place<save.best[riverIdx])save.best[riverIdx]=place;
+ let unlockMsg='';
+ if(riverIdx+1<RIVERS.length&&save.unlocked<riverIdx+2){save.unlocked=riverIdx+2;
+  unlockMsg='🎉 فتحت «'+RIVERS[riverIdx+1].name+'»!'}
+ persist();
+ const rows=[{name:'إنت – قارب ٧',t:race.t,me:1},
+  ...race.rivals.map(a=>({name:a.name,t:a.fin||race.t+Math.max(0,(RIVERS[riverIdx].len-a.dist)/16)}))]
+  .sort((a,b)=>a.t-b.t);
+ $('finTitle').textContent=place===1?'🏆 كسبت السباق!':'🏁 خلصت في المركز '+ar(place);
+ $('finSub').textContent='جمعت 🪙 '+ar(race.coins)+' + مكافأة '+ar(reward)+' • تجاوزات خطيرة: '+ar(race.near)+(unlockMsg?' • '+unlockMsg:'');
+ $('results').innerHTML=rows.map((x,i)=>`<tr${x.me?' style="color:#ffd23f;font-weight:900"':''}>
+  <td>${ar(i+1)}</td><td>${x.name}</td><td>${ar(x.t)} ث</td></tr>`).join('');
+ ['hud','nitroBar','touch'].forEach(id=>$(id).classList.add('hidden'));
+ $('finish').classList.remove('hidden');
+ [523,659,784,1046].forEach((f,i)=>setTimeout(()=>beep(f,.25,'triangle'),i*140));
+}
+function update(dt){
+ if(!race)return;
+ const r=RIVERS[riverIdx];
+ if(state==='count'){race.count-=dt;
+  banner(race.count>0.2?ar(Math.ceil(race.count)):'انطلق! 🚤',300);
+  if(race.count<=0){state='race';engine(true)}return}
+ if(state!=='race')return;
+ race.t+=dt;
+ const maxSp=19+save.up.engine*1.4+(riverIdx*.4);
+ const usingNitro=(keys[' ']||keys.shift||keys.nitro)&&race.nitro>0;
+ if(usingNitro){race.nitro=Math.max(0,race.nitro-dt*(26-save.up.nitro*2.5))}
+ else race.nitro=Math.min(100,race.nitro+dt*2.2);
+ const target=maxSp+(usingNitro?7+save.up.nitro*1.2:0)+(race.jump>0?4:0);
+ race.speed+=(target-race.speed)*Math.min(1,dt*(race.speed<target?1.15:2.2));
+ race.dist+=race.speed*dt;
+ if(race.jump>0)race.jump-=dt;
+ /* steering */
+ let steer=0;
+ if(keys.arrowleft||keys.a||keys.left)steer-=1;
+ if(keys.arrowright||keys.d||keys.right)steer+=1;
+ if(dragX!==null){const tx=Math.max(-1,Math.min(1,dragX));race.x+=(tx-race.x)*Math.min(1,dt*7)}
+ else{race.vx+=steer*dt*4.4;race.vx*=Math.pow(.02,dt);race.x+=race.vx*dt}
+ race.x=Math.max(-1,Math.min(1,race.x));
+ if(Math.abs(race.x)>=1)race.speed*= (1-dt*.5); /* bank scrape */
+ /* rivals */
+ race.rivals.forEach(a=>{
+  if(a.fin)return;
+  const rubber=Math.max(-1.6,Math.min(1.6,(race.dist-a.dist)*.012));
+  a.dist+=(a.base+Math.sin(race.t*.7+a.phase)*1.1+rubber)*dt;
+  a.x=Math.sin(race.t*.45+a.phase)*.72;
+  if(a.dist>=r.len)a.fin=race.t;
+ });
+ /* obstacles */
+ if(race.dist+180>race.nextObs){spawnObs();race.nextObs=race.dist+150+Math.random()*55}
+ race.obs=race.obs.filter(o=>o.d>race.dist-25);
+ race.obs.forEach(o=>{
+  const dd=o.d-race.dist,dx=Math.abs(o.x-race.x);
+  if(o.type==='coin'&&!o.got&&Math.abs(dd)<2.2&&dx<.24){
+   o.got=true;race.coins+=5;beep(1320,.09,'sine',.09)}
+  if(o.hit||o.type==='coin')return;
+  if(Math.abs(dd)<2.4&&dx<.30&&race.jump<=0){
+   o.hit=true;
+   if(o.type==='ramp'){race.jump=1.05;race.nitro=Math.min(100,race.nitro+18);
+    banner('🛫 قفزة!',900);beep(700,.25,'triangle')}
+   else if(o.type==='whirl'){race.x+= (o.x>race.x?.45:-.45);race.speed*=.72;race.shake=.5;
+    banner('🌀 دوّامة!',900);beep(220,.35,'sawtooth',.08)}
+   else{const loss=.45-save.up.hull*.05;race.speed*= (1-loss);race.shake=.7;
+    banner(o.type==='wreck'?'💥 خبطت في حطام!':'💥 خبطت في صخرة!',1100);beep(110,.3,'square',.12)}
+  }else if(!o.hit&&!o.passed&&dd<-2.4){
+   o.passed=true;
+   if(dx<.55&&o.type!=='ramp'){race.near++;race.nitro=Math.min(100,race.nitro+16);
+    banner('😱 عدّيت على آخر لحظة! +نيترو',1000);beep(1046,.15,'triangle')}
+  }
+ });
+ race.place=1+race.rivals.filter(a=>a.dist>race.dist).length;
+ if(engOsc)engOsc.frequency.value=60+race.speed*4+(usingNitro?35:0);
+ $('pos').textContent=ar(race.place)+'/٤';
+ $('info').textContent=ar(Math.min(race.dist,r.len))+' / '+ar(r.len)+' م';
+ $('coinsHud').textContent='🪙 '+ar(save.coins+race.coins);
+ $('nitroFill').style.width=race.nitro+'%';
+ if(race.dist>=r.len)finishRace();
+}
+
+/* ---------- drawing ---------- */
+function riverGeom(){const rw=Math.min(W*.86,560);return{rw,x0:(W-rw)/2}}
+function drawBoat(x,y,s,color,num,tilt,jump){
+ ctx.save();ctx.translate(x,y-(jump>0?Math.sin(Math.min(1,jump)*Math.PI)*34:0));
+ ctx.rotate(tilt||0);ctx.scale(s,s);
+ ctx.fillStyle='rgba(0,0,0,.25)';ctx.beginPath();ctx.ellipse(0,26,24,9,0,0,7);ctx.fill();
+ /* wake */
+ ctx.strokeStyle='rgba(255,255,255,.75)';ctx.lineWidth=3;
+ ctx.beginPath();ctx.moveTo(-13,24);ctx.lineTo(-26,58);ctx.moveTo(13,24);ctx.lineTo(26,58);ctx.stroke();
+ /* hull */
+ ctx.fillStyle=color;ctx.beginPath();
+ ctx.moveTo(0,-42);ctx.quadraticCurveTo(24,-18,20,26);ctx.lineTo(-20,26);
+ ctx.quadraticCurveTo(-24,-18,0,-42);ctx.fill();
+ ctx.fillStyle='#fff';ctx.beginPath();
+ ctx.moveTo(0,-34);ctx.quadraticCurveTo(16,-14,13,18);ctx.lineTo(-13,18);
+ ctx.quadraticCurveTo(-16,-14,0,-34);ctx.fill();
+ ctx.fillStyle='#17303a';ctx.beginPath();ctx.ellipse(0,-4,10,15,0,0,7);ctx.fill();
+ ctx.fillStyle='#ffd9b3';ctx.beginPath();ctx.arc(0,-8,6.5,0,7);ctx.fill(); /* driver */
+ ctx.fillStyle=color;ctx.beginPath();ctx.arc(0,-10,6.5,Math.PI,0);ctx.fill(); /* cap */
+ ctx.fillStyle='#123';ctx.font='900 17px system-ui';ctx.textAlign='center';
+ ctx.fillText(num,0,17);
+ ctx.fillStyle='#333';ctx.fillRect(-7,25,14,9); /* motor */
+ ctx.restore();
+}
+function draw(){
+ const r=RIVERS[riverIdx],{rw,x0}=riverGeom();
+ ctx.fillStyle=r.bank;ctx.fillRect(0,0,W,H);
+ const scroll=race?race.dist*14:performance.now()*.03;
+ /* banks: palms/rocks deterministic */
+ for(let i=0;i<14;i++){const y=((i*137+scroll)%(H+160))-80;
+  const side=i%2?x0+rw+26+((i*53)%40):x0-26-((i*41)%40);
+  ctx.font='34px serif';ctx.textAlign='center';
+  ctx.fillText(i%3?'🌴':'🪨',side,y)}
+ /* water */
+ const g=ctx.createLinearGradient(x0,0,x0+rw,0);
+ g.addColorStop(0,r.deep);g.addColorStop(.5,r.water);g.addColorStop(1,r.deep);
+ ctx.fillStyle=g;ctx.fillRect(x0,0,rw,H);
+ /* waves */
+ ctx.strokeStyle='rgba(255,255,255,.35)';ctx.lineWidth=2;
+ for(let i=0;i<22;i++){const y=((i*89+scroll*1.15)%(H+60))-30;
+  const x=x0+((i*197)%Math.max(60,rw-60))+30;
+  ctx.beginPath();ctx.arc(x,y,13,.15*Math.PI,.85*Math.PI);ctx.stroke()}
+ /* lane buoys */
+ for(let i=0;i<10;i++){const y=((i*120+scroll)%(H+120))-60;
+  [-.5,0,.5].forEach(l=>{ctx.fillStyle=i%2?'#ff4757':'#fff';
+   ctx.beginPath();ctx.arc(x0+rw/2+l*rw*.42,y,5,0,7);ctx.fill()})}
+ if(!race){ /* menu backdrop boat */
+  drawBoat(W/2,H*.72,1.25,COLORS[save.color].c,'٧',Math.sin(performance.now()*.002)*.06,0);return}
+ const py=H*.74,px=x0+rw/2+race.x*rw*.42;
+ const toY=d=>py-(d-race.dist)*14;
+ /* finish line */
+ const fy=toY(r.len);
+ if(fy>-40&&fy<H+40){for(let i=0;i<12;i++){ctx.fillStyle=i%2?'#111':'#fff';
+  ctx.fillRect(x0+i*rw/12,fy-8,rw/12,16)}
+  ctx.fillStyle='#fff';ctx.font='900 22px system-ui';ctx.textAlign='center';
+  ctx.fillText('🏁 خط النهاية',W/2,fy-18)}
+ /* obstacles */
+ race.obs.forEach(o=>{const y=toY(o.d);if(y<-70||y>H+70)return;
+  const x=x0+rw/2+o.x*rw*.42;ctx.textAlign='center';
+  if(o.type==='coin'){if(o.got)return;ctx.font='26px serif';ctx.fillText('🪙',x,y)}
+  else if(o.type==='rock'){ctx.font='46px serif';ctx.fillText('🪨',x,y+14)}
+  else if(o.type==='wreck'){ctx.save();ctx.translate(x,y);ctx.rotate(.7);
+   ctx.font='52px serif';ctx.fillText('🚢',0,16);ctx.restore();
+   ctx.font='20px serif';ctx.fillText('⚠️',x,y-30)}
+  else if(o.type==='whirl'){const t=performance.now()*.006+o.seed;
+   ctx.strokeStyle='#e0fbff';ctx.lineWidth=4;
+   for(let k=0;k<3;k++){ctx.beginPath();ctx.arc(x,y,10+k*11,t+k,t+k+3.6);ctx.stroke()}}
+  else if(o.type==='ramp'){ctx.fillStyle='#ff7b00';ctx.beginPath();
+   ctx.moveTo(x-34,y+18);ctx.lineTo(x+34,y+18);ctx.lineTo(x+20,y-20);ctx.lineTo(x-20,y-20);
+   ctx.closePath();ctx.fill();ctx.fillStyle='#fff';ctx.font='900 18px system-ui';
+   ctx.fillText('⬆',x,y+6)}
+ });
+ /* rivals */
+ race.rivals.forEach((a,i)=>{const y=toY(a.dist);if(y<-90||y>H+90)return;
+  const x=x0+rw/2+a.x*rw*.42;
+  drawBoat(x,y,1.05,a.color,String(i+1),Math.sin(race.t*2+a.phase)*.05,0);
+  ctx.fillStyle='rgba(0,0,0,.65)';ctx.font='700 12px system-ui';ctx.textAlign='center';
+  const label=a.name;ctx.fillRect(x-ctx.measureText(label).width/2-6,y-72,ctx.measureText(label).width+12,18);
+  ctx.fillStyle='#fff';ctx.fillText(label,x,y-59)});
+ /* player */
+ ctx.save();
+ if(race.shake>0){ctx.translate((Math.random()-.5)*10*race.shake,(Math.random()-.5)*8*race.shake);
+  race.shake=Math.max(0,race.shake-.03)}
+ drawBoat(px,py,1.2,COLORS[save.color].c,'٧',race.vx*.12,race.jump);
+ ctx.restore();
+ /* speed lines */
+ if(race.speed>24){ctx.strokeStyle='rgba(255,255,255,.5)';ctx.lineWidth=3;
+  for(let i=0;i<8;i++){const x=(i*173+performance.now()*.4)%W;
+   ctx.beginPath();ctx.moveTo(x,(i*211)%H);ctx.lineTo(x,(i*211)%H+46);ctx.stroke()}}
+}
+function loop(ts){const dt=Math.min(.05,(ts-lastT)/1000||0);lastT=ts;update(dt);draw();requestAnimationFrame(loop)}
+requestAnimationFrame(loop);
+
+/* ---------- input ---------- */
+addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;
+ if([' ','arrowleft','arrowright'].includes(e.key.toLowerCase()))e.preventDefault()});
+addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+function pointerX(e){const{rw,x0}=riverGeom();return ((e.clientX-x0)/rw-.5)/.42}
+cv.addEventListener('pointerdown',e=>{dragX=pointerX(e)});
+cv.addEventListener('pointermove',e=>{if(dragX!==null)dragX=pointerX(e)});
+['pointerup','pointercancel','pointerleave'].forEach(ev=>cv.addEventListener(ev,()=>dragX=null));
+function hold(id,key){const el=$(id);
+ el.addEventListener('pointerdown',e=>{e.preventDefault();keys[key]=true});
+ ['pointerup','pointerleave','pointercancel'].forEach(ev=>el.addEventListener(ev,()=>keys[key]=false))}
+hold('tLeft','left');hold('tRight','right');hold('nitroBtn','nitro');
+$('startBtn').onclick=startRace;
+$('againBtn').onclick=startRace;
+$('menuBtn').onclick=()=>{$('finish').classList.add('hidden');$('menu').classList.remove('hidden');
+ state='menu';race=null;renderMenu()};
+$('muteBtn').onclick=()=>{save.muted=!save.muted;persist();
+ if(engGain)engGain.gain.value=save.muted?0:.035;renderMenu()};
+renderMenu();
+</script>
+</body>
+</html>
